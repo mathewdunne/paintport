@@ -41,6 +41,8 @@ textured-model import, arranging/transforming objects, multiple saved projects, 
   kept in the browser's Cache API so later sessions work offline. Everything else stays
   bundled (the ONNX Runtime `.wasm` included), and the app must load and work without the
   model.
+  Also relaxed for "Sync from Klipper" (Q14): one request, started by the user's click, to the
+  printer address they typed, and nowhere else.
 - License stays AGPL-3.0. Formats are reimplemented, never copied from slicer sources.
 
 ## 3. Product behavior
@@ -659,3 +661,8 @@ mid-range desktop GPU, and import of a 1M-triangle 3MF in a few seconds.
 | Q13.4 | Number of palettes | Several (up to 20, was one until 2026-10-10), kept like the spools; a Manage dialog adds, renames and removes them; one picker tab each |
 | Q13.5 | Picker | "Pick from palette…" below Auto in each mapping dropdown opens a dialog; a click pins (design, not asked) |
 | Q13.6 | Later | Real dot colors, rotation, bbs palettes |
+| Q14.1 | Klipper sync: source | Moonraker's `lane_data` database namespace (what OrcaSlicer reads; AFC, Happy Hare and similar fill it): `GET /server/database/item?namespace=lane_data`, tool `Tn` (else `lane`) is spool n+1, `color` is hex without `#` |
+| Q14.2 | Klipper sync: label and place | "Sync from Klipper", in the row with "Default colors" and "Use this file's spools" |
+| Q14.3 | Klipper sync: address | Asked in a dialog on the first click, then one click syncs; changed from the Settings menu ("Set Klipper printer...") |
+| Q14.4 | Klipper sync: what changes | Like "Use this file's spools": lanes with a color on, other slots up to the extruder count off; the extruder count stays, a note says when the printer has more lanes |
+| Q14.5 | Klipper sync: reaching the printer (not asked) | The browser needs the app's origin in Moonraker's `cors_domains`; from the https site Chrome's Local Network Access may also prompt (the request passes `targetAddressSpace: "local"`). The error message says so |

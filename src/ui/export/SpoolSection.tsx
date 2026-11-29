@@ -15,6 +15,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { ColorChip } from "../palette/ColorChip";
 import { ColorPickerPanel } from "../palette/ColorPickerPanel";
 import type { Confirmation } from "../useSession";
+import { KlipperSync } from "./KlipperSync";
 import { patchSpool, printerCountOf, swapSpoolSlots } from "./spoolOps";
 
 interface SpoolSectionProps {
@@ -23,7 +24,7 @@ interface SpoolSectionProps {
   onSettings: (change: (s: ExportSettings) => ExportSettings) => void;
 }
 
-/** The printer's spools: on/off, color, order, presets, defaults, and the file's own spools. */
+/** The printer's spools: on/off, color, order, presets, defaults, the file's own spools and the Klipper printer's lanes. */
 export function SpoolSection({ project, settings, onSettings }: SpoolSectionProps) {
   const count = printerCountOf(settings);
   const spools = settings.spools.filter((s) => s.slot <= count);
@@ -110,6 +111,17 @@ export function SpoolSection({ project, settings, onSettings }: SpoolSectionProp
             <TooltipContent side="bottom">{strings.export.useFileSpoolsTip}</TooltipContent>
           </Tooltip>
         )}
+        <KlipperSync
+          onStatus={(text) => setPresetNote({ text, target: settings.target, count })}
+          onSynced={(lanes, host) => {
+            change((s) => ({ ...s, spools: applyFileSpools(s.spools, lanes, printerCountOf(s)) }));
+            const highest = lanes[lanes.length - 1].slot;
+            const text = highest > count
+              ? strings.export.klipperTruncated(highest, count, host)
+              : strings.export.klipperDone(lanes.length, host);
+            setPresetNote({ text, target: settings.target, count });
+          }}
+        />
       </div>
       <ConfirmDialog confirmation={confirmation} onCancel={() => setConfirmation(null)} />
     </div>

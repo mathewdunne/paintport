@@ -1,15 +1,19 @@
-import { Monitor, Moon, Settings, Sun } from "lucide-react";
+import { useState } from "react";
+import { Monitor, Moon, Printer, Settings, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { strings } from "@/strings";
+import { KlipperAddressDialog } from "./export/KlipperSync";
 import { useTheme, type ThemeChoice } from "./useTheme";
 
 const THEMES: { value: ThemeChoice; label: string; Icon: typeof Sun }[] = [
@@ -21,7 +25,9 @@ const THEMES: { value: ThemeChoice; label: string; Icon: typeof Sun }[] = [
 /** App settings behind one header button; each setting is a labeled group in the menu. */
 export function SettingsMenu() {
   const { theme, setTheme } = useTheme();
+  const [klipperOpen, setKlipperOpen] = useState(false);
   return (
+    <>
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -43,7 +49,19 @@ export function SettingsMenu() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setKlipperOpen(true)}>
+          <Printer />
+          {strings.export.klipperSettingsItem}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <KlipperAddressDialog
+      open={klipperOpen}
+      submitLabel={strings.export.klipperSave}
+      onCancel={() => setKlipperOpen(false)}
+      onSubmit={() => setKlipperOpen(false)}
+    />
+    </>
   );
 }
