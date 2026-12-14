@@ -339,7 +339,7 @@ export const strings = {
       ERR_NO_MODEL: "This is not a valid 3MF file: the model part is missing.",
       ERR_MISSING_REF: "The 3MF refers to a part that is missing from the archive.",
       ERR_NO_OBJECTS: "The file contains no objects to print.",
-      ERR_UNIT: "Only models in millimetres are supported.",
+      ERR_UNIT: "The file uses a unit of measurement that 3MF does not define.",
       ERR_BBS_NO_MIX: "Export is missing the ColorMix format.",
       ERR_BBS_MAX16: "Bambu Studio supports at most 16 filaments, including blends.",
       ERR_UNSUPPORTED_FORMAT: "Unsupported file type. Use a 3MF, STL or OBJ file.",

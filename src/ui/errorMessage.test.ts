@@ -20,7 +20,7 @@ describe("errorMessage", () => {
 
   it("translates by code and never leaks the English technical text or file content", () => {
     expect(errorMessage(new FormatError("ERR_STL_INVALID", "bad vertex <b>x</b> &amp;"))).toBe(strings.errors.codes.ERR_STL_INVALID);
-    expect(errorMessage(new CoreError("ERR_UNIT", "inch"))).toBe(strings.errors.codes.ERR_UNIT);
+    expect(errorMessage(new CoreError("ERR_UNIT", "furlong"))).toBe(strings.errors.codes.ERR_UNIT);
   });
 
   it("uses the caller's fallback for unknown errors, and still never shows their text", () => {

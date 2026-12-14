@@ -133,6 +133,12 @@ deliberately ships no `Slic3r_PE.config` (no preset-override risk).
 - Bambu production-extension files keep geometry in `3D/Objects/*.model`, referenced via
   `<component p:path=…>`; components can nest one level deeper.
 - 3MF transforms are 12-value row-major 4×3 (`[R | T]`), point × matrix.
+- `<model unit="…">` may be micron, millimeter (the default), centimeter, inch, foot or meter.
+  PaintPort+ scales vertices and build item translations to millimeters on import (the
+  classic tool refuses anything but millimeter). Onshape writes `unit="meter"`.
+- Onshape also writes every 3MF as ZIP64 even when small: the EOCD and central directory
+  fields hold `0xFFFF`/`0xFFFFFFFF` and the real counts, sizes and offsets are in the ZIP64
+  EOCD record and each entry's ZIP64 extra field (id `0x0001`).
 - ColorMix ratios PaintPort's Auto mapping and blend list offer: 1:1, 1:3, 3:1, 1:1:1.
   PrusaSlicer allows any percentages (85/15, 35/50/15, ...); imported recipes keep theirs.
   PaintPort predicts blend

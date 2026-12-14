@@ -328,7 +328,18 @@ describe("3MF load/build parity", () => {
     const variants: ModelVariant[] = ["same", "same", "same", "noParts", "partsUndefined", "unprintable", "noDialect", "noIdentity", "identity"];
     let loadErr = 0;
     for (let i = 0; i < N; i++) {
-      const sc = genScenario(rng, O);
+      const generated = genScenario(rng, O);
+      // INTENDED DIVERGENCE (unit conversion): the original refuses every unit but millimeter
+      // with ERR_UNIT, the port converts the 3MF units to millimeters. Both sides are compared
+      // on the archive with the injected unit set back to millimeter; the port's result on the
+      // raw archive must be that result scaled, which is checked below.
+      const unitM = /\/!(inch|badUnit)$/.test(generated.label);
+      const sc = unitM ? {
+        ...generated,
+        files: generated.files.map((f) => (f.name === "3D/3dmodel.model"
+          ? { name: f.name, data: new TextEncoder().encode(new TextDecoder().decode(f.data).replace(/unit="(?:inch|micron)"/, 'unit="millimeter"')) }
+          : f)),
+      } : generated;
       const bytes = await O.zipAll(sc.files);
       // INTENDED DIVERGENCE (volume-types fix): for a part subtype that is a prototype key
       // ("constructor", "toString", "__proto__") the original yields a non-string volume type,
@@ -347,6 +358,17 @@ describe("3MF load/build parity", () => {
       const lo = await attemptAsync(() => O.load3MF(classicBytes));
       const lp = await attemptAsync(() => load3MF(bytes));
       assertParity("load3MF", `#${i} ${sc.label}${hasProto ? " (proto subtype normalized for classic)" : ""}`, lo, lp);
+      if (unitM) {
+        bump("archives with a non-millimeter unit");
+        const raw = await attemptAsync(async () => load3MF(await O.zipAll(generated.files)));
+        const k = generated.label.endsWith("/!inch") ? 25.4 : 0.001;
+        const scaled = "ok" in lp ? { ok: { ...lp.ok, objects: lp.ok.objects.map((o) => {
+          const t = parseTransform(o.transform);
+          if (t) for (let c = 9; c < 12; c++) t[c] *= k;
+          return { ...o, vertices: o.vertices.map((v) => v * k), transform: t ? t.join(" ") : o.transform };
+        }) } } : lp;
+        expect(firstDiff(norm(raw), norm(scaled)), `#${i} ${generated.label}: unit conversion`).toBeNull();
+      }
       if ("ok" in lp) {
         const types = new Set(Object.values(VOLUME_TYPES));
         for (const o of lp.ok.objects) for (const part of o.parts) expect(types.has(part.type), `part type ${String(part.type)}`).toBe(true);
@@ -448,6 +470,7 @@ describe("3MF load/build parity", () => {
     need("re-imported exports with Prusa project members", 1);
     need("build error: ERR_BBS_NO_MIX", 1);
     need("archives with prototype-key subtypes", 5);
+    need("archives with a non-millimeter unit", 1);
     need("... of which the original leaks a non-string type", 1);
   }, 600_000);
 
@@ -459,8 +482,9 @@ describe("3MF load/build parity", () => {
     const cases: [string, [string, string][], string][] = [
       ["missing model", [["Metadata/x.config", "<a/>"]], "ERR_NO_MODEL"],
       ["empty model file", [["3D/3dmodel.model", ""]], "ERR_NO_MODEL"],
-      ["inch", [["3D/3dmodel.model", wrap('unit="inch"', tri, '<item objectid="1"/>')]], "ERR_UNIT"],
-      ["micron", [["3D/3dmodel.model", wrap('unit="micron"', tri, '<item objectid="1"/>')]], "ERR_UNIT"],
+      // inch and micron are converted by the port (intended divergence, see the load/build
+      // parity loop); a unit outside the 3MF spec is still refused by both.
+      ["unknown unit", [["3D/3dmodel.model", wrap('unit="furlong"', tri, '<item objectid="1"/>')]], "ERR_UNIT"],
       ["missing external", [["3D/3dmodel.model", wrap('unit="millimeter"', '<object id="1" type="model"><components><component p:path="/3D/Objects/o.model" objectid="1"/></components></object>', '<item objectid="1"/>')]], "ERR_MISSING_REF"],
       ["no build items", [["3D/3dmodel.model", wrap('unit="millimeter"', tri, "")]], "ERR_NO_OBJECTS"],
       ["item to missing object", [["3D/3dmodel.model", wrap('unit="millimeter"', tri, '<item objectid="7"/>')]], "ERR_NO_OBJECTS"],

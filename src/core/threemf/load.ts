@@ -85,6 +85,23 @@ function getKey<V>(m: Map<string, V>, key: string | undefined): V | undefined {
   return key === undefined ? undefined : m.get(key);
 }
 
+/** Millimeters per unit, for every unit the 3MF core spec allows. */
+export const UNIT_TO_MM: Readonly<Record<string, number>> = {
+  micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000,
+};
+
+/**
+ * A build item's transform for vertices that were scaled to millimeters: the rotation part
+ * stays, the translation (in file units) is scaled. A transform that does not parse is
+ * passed through verbatim, as for millimeter files.
+ */
+function scaleTranslation(transform: string | null, scale: number): string | null {
+  const t = parseTransform(transform);
+  if (!t) return transform || null;
+  for (let i = 9; i < 12; i++) t[i] *= scale;
+  return t.join(" ");
+}
+
 export async function load3MF(bytes: Uint8Array): Promise<Model> {
   return load3MFFiles(await unzipAll(bytes));
 }
@@ -102,8 +119,10 @@ export function load3MFFiles(files: ReadonlyMap<string, Uint8Array>): Model {
   const mainXml = text("3D/3dmodel.model");
   if (!mainXml) throw coreError("ERR_NO_MODEL");
   const main = parseModelXML(mainXml);
-  // The export always writes millimeters - other units would be silently rescaled.
-  if (main.unit !== "millimeter") throw coreError("ERR_UNIT", main.unit);
+  // The export always writes millimeters, so other 3MF units are converted here (a
+  // deliberate extension: the classic tool refused them). Unknown units are refused.
+  const scale = Object.hasOwn(UNIT_TO_MM, main.unit) ? UNIT_TO_MM[main.unit] : undefined;
+  if (scale === undefined) throw coreError("ERR_UNIT", main.unit);
   if (main.sawMmuSeg) sawMmuSeg = true;
 
   // Load external object files (Bambu production extension) on demand
@@ -240,7 +259,8 @@ export function load3MFFiles(files: ReadonlyMap<string, Uint8Array>): Model {
       const n = src.vertices.length / 3;
       for (let i = 0; i < n; i++) {
         const [x, y, z] = applyTransform(p.transform, src.vertices[i * 3], src.vertices[i * 3 + 1], src.vertices[i * 3 + 2]);
-        vertices[(vo + i) * 3] = x; vertices[(vo + i) * 3 + 1] = y; vertices[(vo + i) * 3 + 2] = z;
+        if (scale === 1) { vertices[(vo + i) * 3] = x; vertices[(vo + i) * 3 + 1] = y; vertices[(vo + i) * 3 + 2] = z; }
+        else { vertices[(vo + i) * 3] = x * scale; vertices[(vo + i) * 3 + 1] = y * scale; vertices[(vo + i) * 3 + 2] = z * scale; }
       }
       const tn = src.tris.length / 3;
       for (let i = 0; i < tn; i++) {
@@ -270,7 +290,7 @@ export function load3MFFiles(files: ReadonlyMap<string, Uint8Array>): Model {
       // The fallback name is German in the classic tool; kept verbatim so output stays identical
       name: meta.name || mo.name || ("Objekt " + item.objectid),
       defaultExtruder: meta.extruder,
-      transform: item.transform || null,
+      transform: scale === 1 ? item.transform || null : scaleTranslation(item.transform, scale),
       printable: item.printable,
       vertices, tris, paints, parts: partRanges,
       triState: new Int16Array(paints.length),

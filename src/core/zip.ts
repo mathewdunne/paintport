@@ -54,19 +54,45 @@ export async function unzipAll(bytes: Uint8Array): Promise<Map<string, Uint8Arra
     if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   }
   if (eocd < 0) throw coreError("ERR_NO_EOCD");
-  const count = dv.getUint16(eocd + 10, true);
+  let count = dv.getUint16(eocd + 10, true);
   let off = dv.getUint32(eocd + 16, true);
+  // ZIP64: sentinel values in the EOCD mean the real ones are in the ZIP64 EOCD
+  // record, which the locator just before the EOCD points to.
+  if ((count === 0xFFFF || off === 0xFFFFFFFF) && eocd >= 20 && dv.getUint32(eocd - 20, true) === 0x07064b50) {
+    const z = Number(dv.getBigUint64(eocd - 12, true));
+    if (z + 56 > bytes.length || dv.getUint32(z, true) !== 0x06064b50) throw coreError("ERR_ZIP_CDIR");
+    count = Number(dv.getBigUint64(z + 32, true));
+    off = Number(dv.getBigUint64(z + 48, true));
+  }
   const files = new Map<string, { method: number; comp: Uint8Array }>();
   const td = new TextDecoder();
   for (let n = 0; n < count; n++) {
     if (dv.getUint32(off, true) !== 0x02014b50) throw coreError("ERR_ZIP_CDIR");
     const method = dv.getUint16(off + 10, true);
-    const csize = dv.getUint32(off + 20, true);
+    let csize = dv.getUint32(off + 20, true);
+    const usize = dv.getUint32(off + 24, true);
     const nameLen = dv.getUint16(off + 28, true);
     const extraLen = dv.getUint16(off + 30, true);
     const cmtLen = dv.getUint16(off + 32, true);
-    const lho = dv.getUint32(off + 42, true);
+    let lho = dv.getUint32(off + 42, true);
     const name = td.decode(bytes.subarray(off + 46, off + 46 + nameLen));
+    if (csize === 0xFFFFFFFF || lho === 0xFFFFFFFF) {
+      // ZIP64 extended information extra field (id 1): 8-byte values, present
+      // only for the fields that hold the sentinel, in the order
+      // uncompressed size, compressed size, local header offset.
+      for (let e = off + 46 + nameLen, end = e + extraLen; e + 4 <= end;) {
+        const id = dv.getUint16(e, true), len = dv.getUint16(e + 2, true);
+        if (id === 1) {
+          let p = e + 4;
+          const next = () => { const v = Number(dv.getBigUint64(p, true)); p += 8; return v; };
+          if (usize === 0xFFFFFFFF) next();
+          if (csize === 0xFFFFFFFF) csize = next();
+          if (lho === 0xFFFFFFFF) lho = next();
+          break;
+        }
+        e += 4 + len;
+      }
+    }
     // The local header has its own name/extra lengths, which can differ from the
     // central directory's.
     const lNameLen = dv.getUint16(lho + 26, true);

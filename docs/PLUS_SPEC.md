@@ -344,6 +344,10 @@ Imported triangles with sub-triangle paint keep their **original paint tree** an
 it verbatim (states remapped). Only triangles you repaint get flattened to one color.
 In v1 the viewer shows those preserved triangles in their dominant color.
 
+3MF files in any unit of the 3MF spec (micron, millimeter, centimeter, inch, foot, meter)
+are converted to millimeters on import (Q15.1); export always writes millimeters. ZIP64
+archives (every Onshape export) are read like plain ones.
+
 ## 4. Architecture
 
 ```
@@ -666,3 +670,4 @@ mid-range desktop GPU, and import of a 1M-triangle 3MF in a few seconds.
 | Q14.3 | Klipper sync: address | Asked in a dialog on the first click, then one click syncs; changed from the Settings menu ("Set Klipper printer...") |
 | Q14.4 | Klipper sync: what changes | Like "Use this file's spools": lanes with a color on, other slots up to the extruder count off; the extruder count stays, a note says when the printer has more lanes |
 | Q14.5 | Klipper sync: reaching the printer (not asked) | The browser needs the app's origin in Moonraker's `cors_domains`; from the https site Chrome's Local Network Access may also prompt (the request passes `targetAddressSpace: "local"`). The error message says so |
+| Q15.1 | 3MF units other than millimeter (2026-12-13) | Convert to millimeters on import instead of refusing (the classic tool refuses with ERR_UNIT): vertices and build item translations are scaled; a unit outside the 3MF spec is still refused. Prompted by an Onshape export in meters |

@@ -53,8 +53,21 @@ describe("2) Export -> re-import (Prusa target, including state >= 17)", () => {
 });
 
 describe("3) Units", () => {
-  it("rejects inch with ERR_UNIT instead of silently rescaling", async () => {
-    await expect(load({ unit: 'unit="inch"' })).rejects.toMatchObject({ code: "ERR_UNIT", detail: "inch" });
+  it.each([["micron", 0.001], ["centimeter", 10], ["inch", 25.4], ["foot", 304.8], ["meter", 1000]])(
+    "converts %s to millimeters, vertices and build item translation", async (unit, k) => {
+      const model = xml({ unit: `unit="${unit}"` }).replace('<item objectid="1"', '<item objectid="1" transform="0 1 0 -1 0 0 0 0 1 1 2 3"');
+      const m = await load3MF(await zipAll([{ name: "3D/3dmodel.model", data: enc.encode(model) }, COLORS]));
+      expect([...m.objects[0].vertices]).toEqual([0, 0, 0, k, 0, 0, 0, k, 0]);
+      expect(m.objects[0].transform).toBe(`0 1 0 -1 0 0 0 0 1 ${1 * k} ${2 * k} ${3 * k}`);
+      expect(modelXml(build3MF(m, plan("prusa", [[1, 1]])))).toContain('unit="millimeter"');
+    });
+  it("keeps a millimeter item transform verbatim", async () => {
+    const model = xml().replace('<item objectid="1"', '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 1.50 2 3"');
+    const m = await load3MF(await zipAll([{ name: "3D/3dmodel.model", data: enc.encode(model) }, COLORS]));
+    expect(m.objects[0].transform).toBe("1 0 0 0 1 0 0 0 1 1.50 2 3");
+  });
+  it("rejects a unit outside the 3MF spec with ERR_UNIT", async () => {
+    await expect(load({ unit: 'unit="furlong"' })).rejects.toMatchObject({ code: "ERR_UNIT", detail: "furlong" });
   });
   it("treats a missing unit attribute as millimeter (3MF default)", async () => {
     await expect(load({ unit: "" })).resolves.toBeDefined();
@@ -100,11 +113,11 @@ describe("6) hardening against file content", () => {
 
 describe("error codes", () => {
   it("throws typed errors with a stable code and optional detail", async () => {
-    const err = await load({ unit: 'unit="inch"' }).catch((e) => e);
+    const err = await load({ unit: 'unit="furlong"' }).catch((e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err.code).toBe("ERR_UNIT");
-    expect(err.detail).toBe("inch");
-    expect(err.message).toBe("Unsupported model unit (only millimeter is supported): inch");
+    expect(err.detail).toBe("furlong");
+    expect(err.message).toBe("Unsupported model unit (only millimeter is supported): furlong");
     await expect(load3MF(await zipAll([{ name: "x.txt", data: enc.encode("x") }]))).rejects.toMatchObject({ code: "ERR_NO_MODEL" });
     await expect(unzipAll(enc.encode("not a zip"))).rejects.toMatchObject({ code: "ERR_NO_EOCD" });
   });
